@@ -28,10 +28,12 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 
 FRAME_MIN_LENGTH = 10
-MEASURE_TIMEOUT = 45.0  # seconds to wait for a non-zero distance
+MEASURE_TIMEOUT = 20.0  # seconds to wait for a non-zero distance per connection
+MAX_ATTEMPTS = 3  # connections per update (the vendor app also retries)
+RETRY_DELAY = 3.0  # seconds between attempts
 SETTLE_TIME = 4.0  # seconds to gather extra frames after the first valid one
 SETTLE_FRAMES = 3  # stop early once this many valid frames are collected
-POLL_INTERVAL = 2.0  # seconds between fallback reads
+POLL_INTERVAL = 0.5  # seconds between fallback reads
 
 
 class EPTLpgCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -58,31 +60,27 @@ class EPTLpgCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def _async_update_data(self) -> dict[str, Any]:
         """Fetch data from BLE device."""
-        ble_device = bluetooth.async_ble_device_from_address(
-            self.hass, self.address, connectable=True
-        )
-        if not ble_device:
-            raise UpdateFailed(f"Device with address {self.address} not found on any adapter/proxy")
-
-        _LOGGER.debug("Connecting to EPT LPG sensor at %s", self.address)
-        try:
-            client = await establish_connection(
-                BleakClientWithServiceCache,
-                ble_device,
-                name=ble_device.name or "EPT LPG Sensor",
-            )
-        except Exception as err:
-            raise UpdateFailed(f"Failed to connect to {self.address}: {err}") from err
-
-        try:
-            frame = await self._collect_frame(client)
-        except BleakError as err:
-            raise UpdateFailed(f"Failed to read characteristic: {err}") from err
-        finally:
+        frame: tuple[int, int, int, int] | None = None
+        last_error: Exception | None = None
+        for attempt in range(1, MAX_ATTEMPTS + 1):
             try:
-                await client.disconnect()
-            except BleakError as err:
-                _LOGGER.debug("Error while disconnecting: %s", err)
+                result = await self._fetch_frame()
+            except (BleakError, UpdateFailed, TimeoutError) as err:
+                last_error = err
+                _LOGGER.debug("Attempt %d/%d failed: %s", attempt, MAX_ATTEMPTS, err)
+            else:
+                # Keep the freshest frame (it carries battery/tilt even with no distance)
+                frame = result
+                if result[0] != 0:
+                    break
+                _LOGGER.debug(
+                    "Attempt %d/%d: sensor reported no distance yet", attempt, MAX_ATTEMPTS
+                )
+            if attempt < MAX_ATTEMPTS:
+                await asyncio.sleep(RETRY_DELAY)
+
+        if frame is None:
+            raise UpdateFailed(f"Failed to read sensor {self.address}: {last_error}")
 
         raw_median, battery_mv, pitch, roll = frame
 
@@ -137,6 +135,32 @@ class EPTLpgCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "rssi": rssi,
         }
 
+    async def _fetch_frame(self) -> tuple[int, int, int, int]:
+        """Connect once and return (raw, battery_mv, pitch, roll)."""
+        ble_device = bluetooth.async_ble_device_from_address(
+            self.hass, self.address, connectable=True
+        )
+        if not ble_device:
+            raise UpdateFailed(f"Device with address {self.address} not found on any adapter/proxy")
+
+        _LOGGER.debug("Connecting to EPT LPG sensor at %s", self.address)
+        try:
+            client = await establish_connection(
+                BleakClientWithServiceCache,
+                ble_device,
+                name=ble_device.name or "EPT LPG Sensor",
+            )
+        except Exception as err:
+            raise UpdateFailed(f"Failed to connect to {self.address}: {err}") from err
+
+        try:
+            return await self._collect_frame(client)
+        finally:
+            try:
+                await client.disconnect()
+            except BleakError as err:
+                _LOGGER.debug("Error while disconnecting: %s", err)
+
     async def _collect_frame(self, client: BleakClientWithServiceCache) -> tuple[int, int, int, int]:
         """Wait for a valid measurement and return (raw, battery_mv, pitch, roll).
 
@@ -155,8 +179,10 @@ class EPTLpgCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         def on_notify(_sender: Any, data: bytearray) -> None:
             handle(data)
 
+        notifying = False
         try:
             await client.start_notify(CHARACTERISTIC_UUID, on_notify)
+            notifying = True
         except (BleakError, ValueError, KeyError) as err:
             _LOGGER.debug("Notifications unavailable (%s); falling back to reads", err)
 
@@ -165,12 +191,13 @@ class EPTLpgCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         settle_deadline: float | None = None
 
         while True:
-            try:
-                handle(await client.read_gatt_char(CHARACTERISTIC_UUID))
-            except BleakError as err:
-                if not frames:
-                    raise
-                _LOGGER.debug("Read failed after receiving data: %s", err)
+            if not notifying:
+                try:
+                    handle(await client.read_gatt_char(CHARACTERISTIC_UUID))
+                except BleakError as err:
+                    if not frames:
+                        raise
+                    _LOGGER.debug("Read failed after receiving data: %s", err)
 
             valid = [f for f in frames if f[0] != 0]
             now = loop.time()
@@ -180,12 +207,16 @@ class EPTLpgCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 break
             if now >= deadline:
                 break
+            if not client.is_connected:
+                _LOGGER.debug("Sensor disconnected before a measurement arrived")
+                break
             await asyncio.sleep(POLL_INTERVAL)
 
-        try:
-            await client.stop_notify(CHARACTERISTIC_UUID)
-        except (BleakError, ValueError, KeyError):
-            pass
+        if notifying and client.is_connected:
+            try:
+                await client.stop_notify(CHARACTERISTIC_UUID)
+            except (BleakError, ValueError, KeyError):
+                pass
 
         if not frames:
             raise UpdateFailed("No data received from sensor")
