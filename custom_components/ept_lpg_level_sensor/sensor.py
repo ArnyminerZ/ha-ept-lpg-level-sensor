@@ -13,6 +13,7 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
+    DEGREE,
     PERCENTAGE,
     SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
     EntityCategory,
@@ -62,6 +63,8 @@ async def async_setup_entry(
         EPTLpgRawSensor(coordinator),
         EPTLpgBatterySensor(coordinator),
         EPTLpgBatteryVoltageSensor(coordinator),
+        EPTLpgTiltSensor(coordinator, "pitch", "Pitch"),
+        EPTLpgTiltSensor(coordinator, "roll", "Roll"),
     ]
 
     async_add_entities(entities)
@@ -107,10 +110,7 @@ class EPTLpgDistanceSensor(EPTLpgSensorBase):
     @property
     def native_value(self) -> float | None:
         """Return the state of the sensor."""
-        if (
-            self.coordinator.data is None
-            or "distance" not in self.coordinator.data
-        ):
+        if self.coordinator.data is None or self.coordinator.data.get("distance") is None:
             return None
         return round(float(self.coordinator.data["distance"]), 2)
 
@@ -146,10 +146,7 @@ class EPTLpgVolumeSensor(EPTLpgSensorBase):
     @property
     def native_value(self) -> float | None:
         """Return the state of the sensor."""
-        if (
-            self.coordinator.data is None
-            or "distance" not in self.coordinator.data
-        ):
+        if self.coordinator.data is None or self.coordinator.data.get("distance") is None:
             return None
 
         distance = float(self.coordinator.data["distance"])
@@ -214,10 +211,7 @@ class EPTLpgPercentageSensor(EPTLpgSensorBase):
     @property
     def native_value(self) -> float | None:
         """Return the state of the sensor."""
-        if (
-            self.coordinator.data is None
-            or "distance" not in self.coordinator.data
-        ):
+        if self.coordinator.data is None or self.coordinator.data.get("distance") is None:
             return None
 
         distance = float(self.coordinator.data["distance"])
@@ -357,3 +351,25 @@ class EPTLpgBatteryVoltageSensor(EPTLpgSensorBase):
         # Convert mV to V
         val = self.coordinator.data.get("battery_voltage")
         return round(val / 1000.0, 2) if val is not None else None
+
+
+class EPTLpgTiltSensor(EPTLpgSensorBase):
+    """Sensor for the sensor's tilt angle (pitch or roll)."""
+
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = DEGREE
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_icon = "mdi:angle-acute"
+
+    def __init__(self, coordinator: EPTLpgCoordinator, key: str, name: str) -> None:
+        """Initialize."""
+        super().__init__(coordinator, key)
+        self._data_key = key
+        self._attr_name = name
+
+    @property
+    def native_value(self) -> int | None:
+        """Return the tilt in degrees."""
+        if self.coordinator.data is None:
+            return None
+        return self.coordinator.data.get(self._data_key)
