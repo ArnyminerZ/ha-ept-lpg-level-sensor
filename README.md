@@ -1,7 +1,9 @@
 # EPT Tech LPG Level Sensor for Home Assistant
 
-[![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge)](https://github.com/hacs/integration)
-[![hacs_badge](https://img.shields.io/badge/Home%20Assistant-Integration-blue.svg?style=for-the-badge)](https://home-assistant.io)
+<!-- ha-marketplace:exclude-start -->
+[![Open Marketplace Repository on My Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=ArnyminerZ&repository=ha-ept-lpg-level-sensor&category=integration)
+[![Add Integration to My Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=ept_lpg_level_sensor)
+<!-- ha-marketplace:exclude-end -->
 
 A custom Home Assistant integration that connects to the **EPT Tech LPG-2412 BLE Level Sensor** via Bluetooth. 
 
@@ -26,23 +28,42 @@ This integration is designed to work out-of-the-box with any Bluetooth adapters 
 
 ---
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
-### Method 1: HACS (Recommended)
+### Via the Marketplace (Recommended)
 
-1. Open **HACS** in your Home Assistant interface.
-2. Click on **Integrations** (three dots in the top right corner).
-3. Select **Custom repositories**.
-4. Paste the URL of this repository into the **Repository** field.
-5. Select **Integration** as the Category and click **Add**.
-6. Find the **EPT Tech LPG Level Sensor** integration and click **Download**.
-7. Restart Home Assistant to load the component.
+Starting with Home Assistant **2026.11**, HACS is built into Home Assistant as the **Marketplace**.
 
-### Method 2: Manual Installation
+1. Click the **Open Marketplace Repository on My Home Assistant** badge above, or add this repository manually:
+   - Go to **Settings > Marketplace**.
+   - Click the **3 dots** in the top right corner and select **Custom repositories**.
+   - Enter the URL of this repository.
+   - Select **Integration** as the Category.
+   - Click **Add**.
+2. Search for "EPT Tech LPG Level Sensor" in the Marketplace and install it.
+3. Restart Home Assistant.
+
+### Via HACS (Home Assistant before 2026.11)
+
+On versions previous to 2026.11 the Marketplace does not exist, so use [HACS](https://hacs.xyz/) (Home Assistant Community Store) instead.
+
+1. Ensure HACS is installed in your Home Assistant instance.
+2. Add this repository as a custom repository in HACS (or use the badge above).
+   - Go to **HACS > Integrations**.
+   - Click the **3 dots** in the top right corner and select **Custom repositories**.
+   - Enter the URL of this repository.
+   - Select **Integration** as the Category.
+   - Click **Add**.
+3. Search for "EPT Tech LPG Level Sensor" in HACS and install it.
+4. Restart Home Assistant.
+
+### Manual Installation
 
 1. Download the latest release of this repository.
 2. Copy the `custom_components/ept_lpg_level_sensor/` folder into your Home Assistant's `config/custom_components/` directory.
 3. Restart Home Assistant.
+<!-- ha-marketplace:exclude-end -->
 
 ---
 
