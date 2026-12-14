@@ -9,6 +9,12 @@ A custom Home Assistant integration that connects to the **EPT Tech LPG-2412 BLE
 
 This integration is designed to work out-of-the-box with any Bluetooth adapters or **ESPHome Bluetooth proxies** in your Home Assistant installation. It operates in a battery-friendly manner by connecting to the sensor, reading the data, and immediately disconnecting.
 
+> [!NOTE]
+> **Disclaimer:** this project has been generated mainly by AI. Even though it has been reviewed and tested by a professional programmer, I feel like it's important to disclose this fact.
+
+> [!WARNING]
+> **No warranty and no safety use.** This integration is provided "as is", without warranty of any kind, express or implied. Readings may be inaccurate, delayed or unavailable (for example due to Bluetooth issues, a flat battery or software bugs). **Do not use it for safety or security control**, such as leak, fire or gas detection, or to decide whether a tank is safe to use or transport. Gases such as LPG are flammable, explosive and dangerous. Always rely on certified detectors and follow your supplier's and local safety regulations. Use it at your own risk; the author is not liable for any damage or injury.
+
 ---
 
 ## Features
