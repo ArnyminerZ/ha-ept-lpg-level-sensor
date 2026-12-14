@@ -9,8 +9,10 @@
   "dependencies": [
     "bluetooth_adapters"
   ],
+  "categories": ["energy"],
   "codeowners": [],
   "config_flow": true,
+  "connectivity": ["bluetooth"],
   "iot_class": "local_polling",
   "bluetooth": [
     {
