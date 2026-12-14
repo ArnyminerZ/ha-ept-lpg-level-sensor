@@ -1,22 +1,18 @@
 {
   "domain": "ept_lpg_level_sensor",
   "name": "EPT Tech LPG Level Sensor",
-  "version": "1.0.1-beta1",
-  "documentation": "https://github.com/arnyminerz/ha-ept-lpg-level-sensor",
-  "requirements": [
-    "bleak-retry-connector>=3.5.0"
-  ],
-  "dependencies": [
-    "bluetooth_adapters"
-  ],
-  "categories": ["energy"],
-  "codeowners": [],
-  "config_flow": true,
-  "connectivity": ["bluetooth"],
-  "iot_class": "local_polling",
   "bluetooth": [
     {
       "service_uuid": "00001123-1212-efde-1523-785feabcd123"
     }
-  ]
+  ],
+  "codeowners": ["@ArnyminerZ"],
+  "config_flow": true,
+  "dependencies": ["bluetooth"],
+  "documentation": "https://github.com/ArnyminerZ/ha-ept-lpg-level-sensor",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/ArnyminerZ/ha-ept-lpg-level-sensor/issues",
+  "requirements": ["bleak-retry-connector>=3.5.0"],
+  "version": "1.0.1-beta1"
 }
