@@ -29,11 +29,16 @@ _LOGGER = logging.getLogger(__name__)
 
 FRAME_MIN_LENGTH = 10
 MEASURE_TIMEOUT = 20.0  # seconds to wait for a non-zero distance per connection
+CONNECT_ATTEMPTS = 3  # connection tries inside one connect
 MAX_ATTEMPTS = 3  # connections per update (the vendor app also retries)
 RETRY_DELAY = 3.0  # seconds between attempts
 SETTLE_TIME = 4.0  # seconds to gather extra frames after the first valid one
 SETTLE_FRAMES = 3  # stop early once this many valid frames are collected
 POLL_INTERVAL = 0.5  # seconds between fallback reads
+
+
+class _ConnectError(UpdateFailed):
+    """Raised when the BLE connection itself could not be established."""
 
 
 class EPTLpgCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -65,6 +70,12 @@ class EPTLpgCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         for attempt in range(1, MAX_ATTEMPTS + 1):
             try:
                 result = await self._fetch_frame()
+            except _ConnectError as err:
+                # establish_connection already retried internally; don't pile on.
+                if frame is None:
+                    raise
+                last_error = err
+                break
             except (BleakError, UpdateFailed, TimeoutError) as err:
                 last_error = err
                 _LOGGER.debug("Attempt %d/%d failed: %s", attempt, MAX_ATTEMPTS, err)
@@ -149,9 +160,10 @@ class EPTLpgCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 BleakClientWithServiceCache,
                 ble_device,
                 name=ble_device.name or "EPT LPG Sensor",
+                max_attempts=CONNECT_ATTEMPTS,
             )
         except Exception as err:
-            raise UpdateFailed(f"Failed to connect to {self.address}: {err}") from err
+            raise _ConnectError(f"Failed to connect to {self.address}: {err}") from err
 
         try:
             return await self._collect_frame(client)
